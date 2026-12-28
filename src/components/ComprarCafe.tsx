@@ -4,9 +4,14 @@ import { useActionState, useState } from "react";
 import { agregarAlCarrito } from "@/app/acciones";
 import { formatoPesos, pesoCorto } from "@/domain/cafe";
 import type { Molienda, Variante } from "@/domain/types";
+import type { Contacto } from "@/lib/modo";
 
-/** Tres decisiones en orden: presentación, molienda, cantidad. Nada más (ley de Hick). */
-export function ComprarCafe({ variantes, moliendas }: { variantes: Variante[]; moliendas: Molienda[] }) {
+/**
+ * Tres decisiones en orden: presentación, molienda, cantidad. Nada más (ley de Hick).
+ * Sin compra en línea (`contacto` presente), el mismo formulario arma el mensaje de WhatsApp o email
+ * con lo elegido, en lugar de agregar al carrito.
+ */
+export function ComprarCafe({ nombre, variantes, moliendas, contacto }: { nombre: string; variantes: Variante[]; moliendas: Molienda[]; contacto?: Contacto }) {
   const [varianteId, setVarianteId] = useState(() => (variantes.find((v) => v.disponible > 0) ?? variantes[0])?.id);
   const [cantidad, setCantidad] = useState(1);
   // Controlado: React 19 resetea los campos no controlados del form después de cada acción.
@@ -14,9 +19,11 @@ export function ComprarCafe({ variantes, moliendas }: { variantes: Variante[]; m
   const [estado, accion, enviando] = useActionState(agregarAlCarrito, null);
   const v = variantes.find((x) => x.id === varianteId);
   const sinStock = !v || v.disponible <= 0;
+  const molienda = moliendas.find((m) => m.id === moliendaId);
+  const pedido = `Hola, quiero pedir ${cantidad} × café ${nombre} ${v ? pesoCorto(v.pesoGramos) : ""}${molienda ? `, molienda ${molienda.nombre.toLowerCase()}` : ""}.`;
 
   return (
-    <form action={accion} className="pila" style={{ gap: 22 }} noValidate>
+    <form action={contacto ? undefined : accion} onSubmit={contacto ? (e) => e.preventDefault() : undefined} className="pila" style={{ gap: 22 }} noValidate>
       <div className="precio" style={{ fontSize: "1.6rem" }} aria-live="polite">{v ? formatoPesos(v.precio) : "—"}</div>
       <input type="hidden" name="varianteId" value={varianteId ?? ""} />
 
@@ -38,7 +45,7 @@ export function ComprarCafe({ variantes, moliendas }: { variantes: Variante[]; m
           <option value="" disabled>Elegí según tu cafetera</option>
           {moliendas.map((m) => <option key={m.id} value={m.id}>{m.nombre} — {m.metodo}</option>)}
         </select>
-        <span className="ayuda" id="molienda-ayuda">Molemos al preparar tu pedido. Podés cambiarla después en el carrito.</span>
+        <span className="ayuda" id="molienda-ayuda">{contacto ? "Molemos al preparar tu pedido." : "Molemos al preparar tu pedido. Podés cambiarla después en el carrito."}</span>
       </div>
 
       <div className="fila">
@@ -50,12 +57,24 @@ export function ComprarCafe({ variantes, moliendas }: { variantes: Variante[]; m
         </div>
       </div>
 
-      <div role="status">
-        {estado?.error && <div className="aviso error">{estado.error}</div>}
-        {estado?.ok && <div className="aviso ok fila"><span className="crece">{estado.ok}</span><Link className="boton chico" href="/carrito">Ver carrito</Link></div>}
-      </div>
-
-      <div><button className="boton" disabled={sinStock || enviando}>{enviando ? "Agregando…" : sinStock ? "Agotado" : "Agregar al carrito"}</button></div>
+      {contacto ? (
+        <>
+          <div className="aviso info">La compra en la web está en preparación. Por ahora los pedidos son presenciales: escribinos y lo coordinamos.</div>
+          <div className="fila">
+            {contacto.whatsapp && <a className="boton" href={`${contacto.whatsapp}?text=${encodeURIComponent(pedido)}`} target="_blank" rel="noopener noreferrer">Pedir por WhatsApp</a>}
+            {contacto.llamar && <a className="boton secundario" href={contacto.llamar}>Llamar al {contacto.telefono}</a>}
+            {!contacto.whatsapp && <a className="boton" href={`mailto:${contacto.email}?subject=${encodeURIComponent("Pedido de café")}&body=${encodeURIComponent(pedido)}`}>Pedir por email</a>}
+          </div>
+        </>
+      ) : (
+        <>
+          <div role="status">
+            {estado?.error && <div className="aviso error">{estado.error}</div>}
+            {estado?.ok && <div className="aviso ok fila"><span className="crece">{estado.ok}</span><Link className="boton chico" href="/carrito">Ver carrito</Link></div>}
+          </div>
+          <div><button className="boton" disabled={sinStock || enviando}>{enviando ? "Agregando…" : sinStock ? "Agotado" : "Agregar al carrito"}</button></div>
+        </>
+      )}
     </form>
   );
 }

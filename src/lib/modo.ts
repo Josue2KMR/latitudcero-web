@@ -1,17 +1,17 @@
 /**
- * Modo de la tienda.
- *  - Vitrina (por defecto): la web presenta la marca y los cafés, sin carrito, cuentas ni pagos.
- *    Los pedidos se coordinan en persona por WhatsApp, teléfono o email.
- *  - En línea (TIENDA_EN_LINEA=true): carrito, cuentas, checkout y panel. Se activa cuando
- *    esté conectado el medio de pago (Mercado Pago).
- * Es seguro por defecto: si la variable falta o tiene cualquier otro valor, la tienda queda en vitrina.
+ * Compra en línea.
+ *  - Desactivada (por defecto): la web funciona entera (tienda, fichas, novedades, cuentas y panel)
+ *    pero no se puede comprar: en lugar de "Agregar al carrito" aparece cómo pedir en persona
+ *    por WhatsApp, teléfono o email, y el checkout no existe.
+ *  - Activada (TIENDA_EN_LINEA=true): carrito y checkout. Se activa cuando esté el medio de pago (Mercado Pago).
+ * Es seguro por defecto: si la variable falta o tiene cualquier otro valor, la compra queda desactivada.
  */
-export function tiendaEnLinea(): boolean {
+export function compraEnLinea(): boolean {
   return process.env.TIENDA_EN_LINEA === "true";
 }
 
-/** Rutas que solo existen con la tienda en línea. En vitrina redirigen a /tienda. */
-export const RUTAS_SOLO_EN_LINEA = ["/carrito", "/checkout", "/ingresar", "/registro", "/cuenta", "/panel", "/pedido"];
+/** Rutas que solo existen con la compra en línea. Si no, redirigen a /carrito, que explica cómo pedir. */
+export const RUTAS_SOLO_EN_LINEA = ["/checkout"];
 
 export function esRutaSoloEnLinea(ruta: string): boolean {
   return RUTAS_SOLO_EN_LINEA.some((r) => ruta === r || ruta.startsWith(`${r}/`));

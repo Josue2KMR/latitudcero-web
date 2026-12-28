@@ -2,14 +2,11 @@ import Link from "next/link";
 import { comercio } from "@/lib/commerce";
 import { carritoIdActual } from "@/lib/carrito-cookie";
 import { usuarioActual } from "@/lib/auth/sesion";
-import { tiendaEnLinea } from "@/lib/modo";
 import { IconoBolsa, IconoUsuario } from "./Iconos";
 import { NavPrincipal } from "./NavPrincipal";
 
 export async function Header() {
-  // En vitrina no hay cuentas ni carrito: no se leen cookies y las páginas quedan estáticas.
-  const enLinea = tiendaEnLinea();
-  const [usuario, carrito] = enLinea ? await Promise.all([usuarioActual(), carritoIdActual().then((id) => comercio().obtenerCarrito(id))]) : [null, null];
+  const [usuario, carrito] = await Promise.all([usuarioActual(), carritoIdActual().then((id) => comercio().obtenerCarrito(id))]);
   const n = carrito?.cantidadTotal ?? 0;
   return (
     <header className="header">
@@ -21,7 +18,7 @@ export async function Header() {
           <img className="nombre" src="/brand/wordmark.svg" alt="" width={125} height={50} />
         </Link>
         <NavPrincipal />
-        {enLinea && <div className="iconos">
+        <div className="iconos">
           <Link className="icono" href={usuario ? "/cuenta" : "/ingresar"} aria-label={usuario ? `Tu cuenta, ${usuario.nombre}` : "Ingresar"}>
             <IconoUsuario />
           </Link>
@@ -29,7 +26,7 @@ export async function Header() {
             <IconoBolsa />
             {n > 0 && <span className="contador" aria-hidden="true">{n}</span>}
           </Link>
-        </div>}
+        </div>
       </div>
     </header>
   );

@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { contacto, enlaceWhatsapp, esRutaSoloEnLinea, rutaSegura, tiendaEnLinea } from "@/lib/modo";
+import { contacto, enlaceWhatsapp, esRutaSoloEnLinea, rutaSegura, compraEnLinea } from "@/lib/modo";
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe("modo de la tienda", () => {
+describe("compra en línea", () => {
   it("queda en vitrina si la variable falta o no es exactamente true", () => {
     vi.stubEnv("TIENDA_EN_LINEA", "");
-    expect(tiendaEnLinea()).toBe(false);
+    expect(compraEnLinea()).toBe(false);
     vi.stubEnv("TIENDA_EN_LINEA", "1");
-    expect(tiendaEnLinea()).toBe(false);
+    expect(compraEnLinea()).toBe(false);
     vi.stubEnv("TIENDA_EN_LINEA", "true");
-    expect(tiendaEnLinea()).toBe(true);
+    expect(compraEnLinea()).toBe(true);
   });
 
-  it("bloquea las rutas de compra, cuenta y panel, y deja la vitrina", () => {
-    for (const r of ["/carrito", "/checkout", "/ingresar", "/registro", "/cuenta", "/panel", "/panel/pedidos", "/pedido/LC-1"]) expect(esRutaSoloEnLinea(r)).toBe(true);
-    for (const r of ["/", "/tienda", "/cafe/ecuador", "/novedades", "/panelito"]) expect(esRutaSoloEnLinea(r)).toBe(false);
+  it("solo bloquea el checkout: tienda, novedades, cuentas y panel siguen abiertos", () => {
+    for (const r of ["/checkout", "/checkout/pago"]) expect(esRutaSoloEnLinea(r)).toBe(true);
+    for (const r of ["/", "/tienda", "/cafe/ecuador", "/novedades", "/carrito", "/ingresar", "/registro", "/cuenta", "/panel", "/panel/pedidos", "/checkouts"]) expect(esRutaSoloEnLinea(r)).toBe(false);
   });
 });
 

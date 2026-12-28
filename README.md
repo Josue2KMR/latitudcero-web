@@ -13,12 +13,14 @@ cp .env.example .env.local
 npm run dev        # http://localhost:3000
 ```
 
-## Modo vitrina (lo que está publicado hoy)
+## Compra en línea desactivada (lo que está publicado hoy)
 
-Mientras no esté conectado el medio de pago, la web **presenta la marca y los cafés** y los pedidos son
-**presenciales**: cada ficha muestra cómo pedir por WhatsApp, teléfono o email. No hay carrito, cuentas,
-checkout ni panel: esas rutas redirigen a `/tienda` y las Server Actions se niegan aunque las llamen directo.
-Es el modo por defecto: si `TIENDA_EN_LINEA` falta o no vale exactamente `true`, la tienda queda en vitrina.
+La web funciona entera con su diseño: inicio, tienda, fichas, novedades, cuentas y panel de socios.
+Lo único restringido es **comprar**: en la ficha de cada café, en lugar de "Agregar al carrito" aparece
+un aviso y el botón "Pedir por WhatsApp" (o por email), con la presentación, la molienda y la cantidad
+elegidas ya escritas en el mensaje. El carrito explica cómo pedir y `/checkout` no existe.
+Las Server Actions de carrito y checkout se niegan aunque las llamen directo.
+Es el modo por defecto: si `TIENDA_EN_LINEA` falta o no vale exactamente `true`, no se puede comprar.
 
 Variables (en Vercel: Project Settings → Environment Variables, y después **Redeploy**):
 
@@ -27,22 +29,32 @@ Variables (en Vercel: Project Settings → Environment Variables, y después **R
 | `CONTACTO_TELEFONO` | `099 123 456` | Número que se muestra; activa los botones de WhatsApp y llamada |
 | `CONTACTO_WHATSAPP` | `59899123456` | Opcional: número internacional si no es un celular uruguayo |
 | `CONTACTO_EMAIL` | `hola@latitudcero.uy` | Email de pedidos (este es el valor por defecto) |
+| `SESSION_SECRET` | 64 caracteres al azar | Obligatoria para ingresar (cuentas y panel) |
+| `SOCIOS` | ver abajo | Quiénes entran al panel |
 | `TIENDA_EN_LINEA` | `true` | Solo cuando el pago en línea esté listo |
 
-## Modo tienda en línea (cuando esté Mercado Pago)
+## Compra en línea (cuando esté Mercado Pago)
 
-Con `TIENDA_EN_LINEA=true` vuelven el carrito, el registro, el checkout, la comanda y el panel.
+Con `TIENDA_EN_LINEA=true` vuelven "Agregar al carrito", el carrito y el checkout.
 En desarrollo, `COMMERCE_PROVIDER=mock` simula todo con datos en memoria (vuelven a cero al reiniciar).
 En producción el proveedor mock **no** acepta checkouts: hace falta un proveedor de pago real.
 
-No hay cuentas ni contraseñas en el código. Los socios del panel se configuran con la variable `SOCIOS`:
+## Panel de socios
+
+Se entra por el ícono de cuenta → Ingresar, y después `/panel`. No hay cuentas ni contraseñas en el código.
+Los socios se configuran con la variable `SOCIOS`:
 
 ```bash
 npm run clave -- admin socio@latitudcero.uy "una-contraseña-de-12-o-más"
 ```
 
 El comando imprime una línea `rol:email:sal:hash`; esa línea (varias, separadas por coma) va en `SOCIOS`.
-La contraseña no queda guardada en ningún lado. `SESSION_SECRET` es obligatoria en producción.
+La contraseña no queda guardada en ningún lado. Sin `SESSION_SECRET` (32+ caracteres) nadie puede ingresar,
+pero el resto de la web funciona.
+
+**Importante:** con `COMMERCE_PROVIDER=mock`, lo que se edita en el panel y las cuentas de clientes viven
+en la memoria del servidor. En Vercel se pierden con cada deploy o cuando el servidor se reinicia.
+Para que los cambios queden guardados hay que conectar Shopify (o una base de datos).
 
 ## Conectar Shopify
 

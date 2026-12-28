@@ -43,25 +43,31 @@ function usuarios() {
   return g.__latitudUsuarios;
 }
 
-function secreto() {
+/**
+ * Sin SESSION_SECRET de 32+ caracteres en producción no hay sesiones: nadie puede ingresar,
+ * pero el resto de la web funciona (antes, una cookie vieja tiraba todas las páginas).
+ */
+function secreto(): string | null {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 32) {
-    if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET debe tener al menos 32 caracteres.");
+    if (process.env.NODE_ENV === "production") return null;
     return "solo-desarrollo-no-usar-en-produccion-0000";
   }
   return s;
 }
 
-function firmar(valor: string) {
-  return createHmac("sha256", secreto()).update(valor).digest("base64url");
+function firmar(valor: string, clave: string) {
+  return createHmac("sha256", clave).update(valor).digest("base64url");
 }
 
 export async function usuarioActual(): Promise<Usuario | null> {
+  const clave = secreto();
+  if (!clave) return null;
   const c = (await cookies()).get(COOKIE)?.value;
   if (!c) return null;
   const [email64, firma] = c.split(".");
   if (!email64 || !firma) return null;
-  const esperado = Buffer.from(firmar(email64));
+  const esperado = Buffer.from(firmar(email64, clave));
   const recibido = Buffer.from(firma);
   if (esperado.length !== recibido.length || !timingSafeEqual(esperado, recibido)) return null;
   const u = usuarios().get(Buffer.from(email64, "base64url").toString());
@@ -71,8 +77,10 @@ export async function usuarioActual(): Promise<Usuario | null> {
 }
 
 async function abrirSesion(email: string) {
+  const clave = secreto();
+  if (!clave) throw new Error("El ingreso todavía no está configurado (falta SESSION_SECRET).");
   const email64 = Buffer.from(email).toString("base64url");
-  (await cookies()).set(COOKIE, `${email64}.${firmar(email64)}`, {
+  (await cookies()).set(COOKIE, `${email64}.${firmar(email64, clave)}`, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30,
   });
 }
@@ -84,6 +92,7 @@ export async function cerrarSesion() {
 const SAL_FALSA = randomBytes(16).toString("hex");
 
 export async function ingresar(email: string, clave: string): Promise<string | null> {
+  if (!secreto()) return "El ingreso todavía no está configurado. Avisale al administrador.";
   const u = usuarios().get(email.trim().toLowerCase());
   // Se hashea igual aunque el email no exista, para no revelar por el tiempo de respuesta qué cuentas hay.
   const { hash } = hashear(clave.slice(0, 200), u?.sal ?? SAL_FALSA);
@@ -95,6 +104,7 @@ export async function ingresar(email: string, clave: string): Promise<string | n
 export type ErroresRegistro = Partial<Record<"nombre" | "apellido" | "email" | "celular" | "clave" | "clave2" | "terminos", string>>;
 
 export async function registrar(d: { nombre: string; apellido: string; email: string; celular: string; clave: string; clave2: string; terminos: boolean }): Promise<ErroresRegistro | null> {
+  if (!secreto()) return { email: "Las cuentas todavía no están habilitadas. Probá más tarde." };
   const e: ErroresRegistro = {};
   const email = d.email.trim().toLowerCase();
   if (!d.nombre.trim()) e.nombre = "Ingresá tu nombre.";

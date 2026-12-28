@@ -6,9 +6,8 @@ import { Etiqueta } from "@/components/Etiqueta";
 import { DatosOrigen, PerfilTaza, Sca } from "@/components/FichaPartes";
 import { MapaOrigen } from "@/components/MapaOrigen";
 import { PestanasFicha } from "@/components/PestanasFicha";
-import { PedidoPresencial } from "@/components/Vitrina";
 import { comercio } from "@/lib/commerce";
-import { tiendaEnLinea } from "@/lib/modo";
+import { compraEnLinea, contacto } from "@/lib/modo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -39,9 +38,7 @@ export default async function FichaCafe({ params }: Props) {
               <h1>{cafe.nombre}</h1>
               <p>{cafe.descripcion}</p>
             </div>
-            {tiendaEnLinea()
-              ? <ComprarCafe variantes={cafe.variantes} moliendas={moliendas} />
-              : <PedidoPresencial nombre={cafe.nombre} variantes={cafe.variantes} moliendas={moliendas} />}
+            <ComprarCafe nombre={cafe.nombre} variantes={cafe.variantes} moliendas={moliendas} contacto={compraEnLinea() ? undefined : contacto()} />
           </div>
         </div>
         <div style={{ marginTop: 56 }}>

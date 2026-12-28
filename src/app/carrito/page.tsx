@@ -5,10 +5,31 @@ import { formatoPesos } from "@/domain/cafe";
 import { usuarioActual } from "@/lib/auth/sesion";
 import { carritoIdActual } from "@/lib/carrito-cookie";
 import { comercio } from "@/lib/commerce";
+import { compraEnLinea, contacto } from "@/lib/modo";
 
 export const metadata: Metadata = { title: "Carrito" };
 
+/** Sin compra en línea, el carrito explica cómo pedir en persona. */
+function ComoPedir() {
+  const c = contacto();
+  return (
+    <section className="seccion"><div className="contenedor">
+      <div className="vacio pila" style={{ alignItems: "center" }}>
+        <h1 style={{ fontSize: "2rem" }}>La compra en la web está en preparación</h1>
+        <p>Por ahora los pedidos son presenciales. Escribinos y coordinamos tu pedido, el precio y la entrega o el retiro.</p>
+        <div className="fila" style={{ justifyContent: "center" }}>
+          {c.whatsapp && <a className="boton" href={`${c.whatsapp}?text=${encodeURIComponent("Hola, quiero hacer un pedido de café Latitud Cero.")}`} target="_blank" rel="noopener noreferrer">Pedir por WhatsApp</a>}
+          {c.llamar && <a className="boton secundario" href={c.llamar}>Llamar al {c.telefono}</a>}
+          <a className={`boton${c.whatsapp ? " secundario" : ""}`} href={`mailto:${c.email}`}>Escribir a {c.email}</a>
+          <Link className="boton secundario" href="/tienda">Ver cafés</Link>
+        </div>
+      </div>
+    </div></section>
+  );
+}
+
 export default async function Carrito() {
+  if (!compraEnLinea()) return <ComoPedir />;
   const [carrito, moliendas, usuario] = await Promise.all([
     carritoIdActual().then((id) => comercio().obtenerCarrito(id)),
     comercio().listarMoliendas(),

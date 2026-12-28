@@ -1,31 +1,33 @@
 # Auditoría de seguridad · 28/12/2026
 
-Revisión antes de publicar la web en modo vitrina (presentación de marca, pedidos presenciales).
+Revisión antes de publicar la web con la compra en línea desactivada (pedidos presenciales).
+Actualización: se mantiene el diseño original; solo se restringe comprar. Tienda, novedades, cuentas y panel siguen abiertos.
 
 ## Hallazgos y estado
 
 | # | Severidad | Hallazgo | Estado |
 | --- | --- | --- | --- |
-| 1 | **Crítica** | Tres cuentas de prueba con contraseña fija en el código (`sesion.ts`), en el README y **visibles en la pantalla de ingreso** publicada. Cualquiera podía entrar como administrador al panel y cambiar fichas o pedidos. | Corregido: no hay cuentas ni contraseñas en el código. Los socios se configuran con `SOCIOS` (hash scrypt) y el panel no existe en modo vitrina. |
+| 1 | **Crítica** | Tres cuentas de prueba con contraseña fija en el código (`sesion.ts`), en el README y **visibles en la pantalla de ingreso** publicada. Cualquiera podía entrar como administrador al panel y cambiar fichas o pedidos. | Corregido: no hay cuentas ni contraseñas en el código. Los socios se configuran con `SOCIOS` (hash scrypt). |
 | 2 | **Crítica** | Vite 8.3.0–8.3.6 (dependencia de los tests): ejecución remota de código en el servidor de desarrollo (GHSA-p4f5-76q4-ffq7). | Corregido: `npm audit fix`. |
-| 3 | Alta | Checkout con pago simulado (proveedor mock) accesible en producción: se podían crear pedidos "pagados" sin pagar, y elegir el resultado del pago desde el formulario. | Corregido: en vitrina no hay checkout; en producción el mock rechaza el checkout y el resultado simulado solo existe en desarrollo. |
-| 4 | Alta | Las Server Actions (carrito, registro, ingreso, checkout, ficha, pedidos) se pueden invocar con un POST directo, sin pasar por la página. | Corregido: cada acción revisa el modo y se niega en vitrina. Probado con POST directo. |
+| 3 | Alta | Checkout con pago simulado (proveedor mock) accesible en producción: se podían crear pedidos "pagados" sin pagar, y elegir el resultado del pago desde el formulario. | Corregido: sin compra en línea no hay checkout; en producción el mock rechaza el checkout y el resultado simulado solo existe en desarrollo. |
+| 4 | Alta | Las Server Actions (carrito, registro, ingreso, checkout, ficha, pedidos) se pueden invocar con un POST directo, sin pasar por la página. | Corregido: las acciones de carrito y checkout revisan el modo y se niegan. Probado con POST directo. |
 | 5 | Media | Next.js 16.4.3 con 7 avisos (fuga de caché, bypass de SVG en el optimizador de imágenes, exposición de cookie HttpOnly en Edge, entre otros). | Corregido: Next.js 16.5.3. |
 | 6 | Media | Redirección abierta: `/ingresar?siguiente=/\sitio-malo.com` y `//sitio-malo.com` llevaban fuera del sitio después de ingresar. | Corregido: `rutaSegura()` acepta solo rutas internas. Con test. |
 | 7 | Media | Sin encabezados de seguridad (CSP, HSTS, anti-clickjacking). | Corregido en `next.config.ts`. |
 | 8 | Baja | Ingreso revelaba por el tiempo de respuesta qué emails tenían cuenta. | Corregido: se hashea siempre. Contraseña limitada a 200 caracteres (evita abuso de CPU con scrypt). |
 | 9 | Baja | `semver` con ReDoS (dependencia de desarrollo). | Corregido: `npm audit fix`. |
 | 10 | Baja | Sin `robots.txt`: los buscadores podían indexar cuenta, carrito o panel. | Corregido. |
+| 11 | Media | Sin `SESSION_SECRET` en producción, cualquier visitante con una cookie de sesión vieja hacía fallar todas las páginas. | Corregido: sin secreto no hay sesiones, pero la web funciona. |
 
 ## Cómo se verificó
 
 - `npm audit`: 0 vulnerabilidades.
 - `npm run typecheck`, `npm test` (21 tests, 6 nuevos de modo, contacto y redirecciones) y `npm run build` en los dos modos.
 - Servidor de producción local:
-  - `/`, `/tienda`, `/cafe/ecuador`, `/novedades` → 200.
-  - `/carrito`, `/checkout`, `/ingresar`, `/registro`, `/cuenta`, `/panel`, `/panel/pedidos`, `/pedido/…` → 307 a `/tienda`.
-  - Variantes para saltear el bloqueo (`/Panel`, `/%70anel`, `/./panel`, `/tienda/../panel`, `/panel;x`) → 404 o redirección.
-  - POST directo a la Server Action `agregarAlCarrito` → "La tienda web todavía no toma pedidos".
+  - `/`, `/tienda`, `/cafe/ecuador`, `/novedades`, `/carrito`, `/ingresar`, `/registro` → 200, con el mismo diseño que antes (comparado en capturas).
+  - `/checkout` → 307 a `/carrito`, que explica cómo pedir.
+  - `/cuenta` y `/panel` → piden ingresar. Un socio configurado en `SOCIOS` entra al panel.
+  - POST directo a la Server Action `agregarAlCarrito` → "La compra en la web todavía no está habilitada".
   - Ninguna contraseña de prueba en el HTML servido.
   - Encabezados presentes en todas las respuestas.
   - Sin errores de consola y sin scroll horizontal a 390 px y 1280 px.
@@ -41,8 +43,8 @@ Revisión antes de publicar la web en modo vitrina (presentación de marca, pedi
 
 ## Contenido a revisar con el dueño
 
-- El puntaje **SCA 86** del café Ecuador era un valor de ejemplo y se mostraba grande como si fuera real.
-  Ahora se muestra "SCA pendiente" hasta que el tostador cargue el puntaje real (`src/lib/commerce/mock/datos.ts`).
-  El perfil de taza sigue siendo de ejemplo y lo aclara en pantalla ("Valores de ejemplo").
-- Los precios y el stock de ejemplo **no se muestran** en modo vitrina.
+- El puntaje **SCA 86**, el perfil de taza, los precios ($ 690 y $ 2.490) y el stock del café Ecuador son
+  **valores de ejemplo** (`src/lib/commerce/mock/datos.ts`) y se muestran públicamente. Corregirlos con los reales.
+- Con el proveedor mock, lo que se edita en el panel y las cuentas de clientes se pierden con cada deploy
+  o reinicio del servidor en Vercel. Para guardar de verdad hay que conectar Shopify o una base de datos.
 - El historial de git todavía contiene las contraseñas viejas, pero ya no abren nada: esas cuentas no existen.

@@ -12,20 +12,20 @@ import type { FichaEditable, Tueste } from "@/domain/types";
 import { cerrarSesion, esSocio, ingresar, registrar, usuarioActual, type ErroresRegistro } from "@/lib/auth/sesion";
 import { borrarCarritoId, carritoIdActual, guardarCarritoId } from "@/lib/carrito-cookie";
 import { comercio } from "@/lib/commerce";
-import { rutaSegura, tiendaEnLinea } from "@/lib/modo";
+import { compraEnLinea, rutaSegura } from "@/lib/modo";
 
 export type Estado = { ok?: string; error?: string } | null;
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Algo salió mal. Probá de nuevo.");
-const CERRADA = "La tienda web todavía no toma pedidos. Escribinos y lo coordinamos en persona.";
+const CERRADA = "La compra en la web todavía no está habilitada. Escribinos y coordinamos tu pedido en persona.";
 
 /**
  * Las Server Actions se pueden invocar con un POST directo, sin pasar por la página.
- * Por eso cada una revisa el modo: en vitrina ninguna cambia datos.
+ * Por eso las de carrito y checkout revisan el modo por su cuenta.
  */
 function tiendaCerrada(): Estado {
-  return tiendaEnLinea() ? null : { error: CERRADA };
+  return compraEnLinea() ? null : { error: CERRADA };
 }
 
 /* ---------- Carrito ---------- */
@@ -72,15 +72,12 @@ export async function quitarLinea(lineaId: string): Promise<Estado> {
 
 /* ---------- Cuenta ---------- */
 export async function accionIngresar(_: Estado, f: FormData): Promise<Estado> {
-  const cerrada = tiendaCerrada();
-  if (cerrada) return cerrada;
   const error = await ingresar(texto(f, "email"), String(f.get("clave") ?? ""));
   if (error) return { error };
   redirect(rutaSegura(texto(f, "siguiente") || "/"));
 }
 
 export async function accionRegistrar(_: { errores?: ErroresRegistro } | null, f: FormData) {
-  if (!tiendaEnLinea()) return { errores: { email: CERRADA } as ErroresRegistro };
   const errores = await registrar({
     nombre: texto(f, "nombre"), apellido: texto(f, "apellido"), email: texto(f, "email"), celular: texto(f, "celular"),
     clave: String(f.get("clave") ?? ""), clave2: String(f.get("clave2") ?? ""), terminos: f.get("terminos") === "on",
@@ -124,7 +121,6 @@ export async function accionCheckout(_: Estado, f: FormData): Promise<Estado> {
 
 /* ---------- Panel de marca ---------- */
 async function exigirSocio(rol?: "admin") {
-  if (!tiendaEnLinea()) throw new Error(CERRADA);
   const u = await usuarioActual();
   if (!esSocio(u) || (rol && u!.rol !== rol)) throw new Error("No tenés permiso para esta acción.");
   return u!;
