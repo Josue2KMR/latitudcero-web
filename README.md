@@ -13,11 +13,36 @@ cp .env.example .env.local
 npm run dev        # http://localhost:3000
 ```
 
-Con `COMMERCE_PROVIDER=mock` la tienda funciona entera con datos de ejemplo en memoria:
-catálogo, carrito, registro, checkout con pago simulado, comanda y panel.
-Los datos vuelven a cero cada vez que reiniciás `npm run dev`.
+## Modo vitrina (lo que está publicado hoy)
 
-Cuentas de prueba: `cliente@ejemplo.uy` / `Cliente2026!` · `admin@latitudcero.uy` / `Latitud2026!` · `operador@latitudcero.uy` / `Operador2026!`
+Mientras no esté conectado el medio de pago, la web **presenta la marca y los cafés** y los pedidos son
+**presenciales**: cada ficha muestra cómo pedir por WhatsApp, teléfono o email. No hay carrito, cuentas,
+checkout ni panel: esas rutas redirigen a `/tienda` y las Server Actions se niegan aunque las llamen directo.
+Es el modo por defecto: si `TIENDA_EN_LINEA` falta o no vale exactamente `true`, la tienda queda en vitrina.
+
+Variables (en Vercel: Project Settings → Environment Variables, y después **Redeploy**):
+
+| Variable | Ejemplo | Para qué |
+| --- | --- | --- |
+| `CONTACTO_TELEFONO` | `099 123 456` | Número que se muestra; activa los botones de WhatsApp y llamada |
+| `CONTACTO_WHATSAPP` | `59899123456` | Opcional: número internacional si no es un celular uruguayo |
+| `CONTACTO_EMAIL` | `hola@latitudcero.uy` | Email de pedidos (este es el valor por defecto) |
+| `TIENDA_EN_LINEA` | `true` | Solo cuando el pago en línea esté listo |
+
+## Modo tienda en línea (cuando esté Mercado Pago)
+
+Con `TIENDA_EN_LINEA=true` vuelven el carrito, el registro, el checkout, la comanda y el panel.
+En desarrollo, `COMMERCE_PROVIDER=mock` simula todo con datos en memoria (vuelven a cero al reiniciar).
+En producción el proveedor mock **no** acepta checkouts: hace falta un proveedor de pago real.
+
+No hay cuentas ni contraseñas en el código. Los socios del panel se configuran con la variable `SOCIOS`:
+
+```bash
+npm run clave -- admin socio@latitudcero.uy "una-contraseña-de-12-o-más"
+```
+
+El comando imprime una línea `rol:email:sal:hash`; esa línea (varias, separadas por coma) va en `SOCIOS`.
+La contraseña no queda guardada en ningún lado. `SESSION_SECRET` es obligatoria en producción.
 
 ## Conectar Shopify
 
@@ -34,6 +59,7 @@ Después cambiás `COMMERCE_PROVIDER=shopify` en `.env.local`.
 | `npm test` | Tests de reglas de negocio (Vitest) |
 | `npm run typecheck` | Chequeo de tipos de TypeScript |
 | `npm run shopify:setup` | Crea metafields `latitud.*` y moliendas en tu tienda Shopify |
+| `npm run clave` | Genera la entrada de un socio para `SOCIOS` |
 
 ## Cómo está organizado
 
@@ -72,4 +98,9 @@ Las reglas que más importan (stock, estados del pedido) viven en `domain/` y ti
 - Ningún token llega al navegador: Shopify se llama solo desde el servidor (`server-only`).
 - `.env.local` nunca se sube (está en `.gitignore`). En Vercel, las variables van en Project Settings.
 - El navegador no manda precios ni stock: manda ids; el servidor y Shopify deciden.
-- `npm audit`: 0 vulnerabilidades al 26/10/2026 (Next 16.4.3, React 19.2.9).
+- Sin cuentas de prueba ni contraseñas en el código: los socios van en `SOCIOS` con hash scrypt.
+- Encabezados en todas las respuestas: CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+- Redirecciones solo a rutas internas (`rutaSegura`), para evitar redirecciones abiertas.
+- `robots.txt` excluye cuenta, carrito, checkout y panel.
+- `npm audit`: 0 vulnerabilidades al 28/12/2026 (Next 16.5.3, React 19.2.9).
+- Auditoría completa en [docs/auditoria-seguridad.md](docs/auditoria-seguridad.md).

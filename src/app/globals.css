@@ -238,3 +238,9 @@ td.num, th.num { text-align: right; font-family: var(--f-dato); font-variant-num
 .pie .contenedor { padding-block: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e-5); }
 .pie a { color: var(--n-50); }
 .pie .eyebrow { color: #c9c3b4; }
+
+/* Modo vitrina: aviso de que los pedidos son presenciales */
+.franja-vitrina { background: var(--n-900); color: var(--n-50); font-size: 0.92rem; }
+.franja-vitrina .contenedor { padding-block: 10px; text-align: center; }
+.franja-vitrina a { color: var(--n-0); font-weight: 700; }
+.boton.secundario.claro { background: transparent; color: var(--n-0); border-color: var(--n-0); }

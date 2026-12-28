@@ -12,15 +12,26 @@ import type { FichaEditable, Tueste } from "@/domain/types";
 import { cerrarSesion, esSocio, ingresar, registrar, usuarioActual, type ErroresRegistro } from "@/lib/auth/sesion";
 import { borrarCarritoId, carritoIdActual, guardarCarritoId } from "@/lib/carrito-cookie";
 import { comercio } from "@/lib/commerce";
+import { rutaSegura, tiendaEnLinea } from "@/lib/modo";
 
 export type Estado = { ok?: string; error?: string } | null;
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Algo salió mal. Probá de nuevo.");
-const rutaSegura = (r: string) => (r.startsWith("/") && !r.startsWith("//") ? r : "/");
+const CERRADA = "La tienda web todavía no toma pedidos. Escribinos y lo coordinamos en persona.";
+
+/**
+ * Las Server Actions se pueden invocar con un POST directo, sin pasar por la página.
+ * Por eso cada una revisa el modo: en vitrina ninguna cambia datos.
+ */
+function tiendaCerrada(): Estado {
+  return tiendaEnLinea() ? null : { error: CERRADA };
+}
 
 /* ---------- Carrito ---------- */
 export async function agregarAlCarrito(_: Estado, f: FormData): Promise<Estado> {
+  const cerrada = tiendaCerrada();
+  if (cerrada) return cerrada;
   const varianteId = texto(f, "varianteId");
   const moliendaId = texto(f, "moliendaId");
   const cantidad = Math.max(1, Math.min(20, Number(f.get("cantidad")) || 1));
@@ -36,6 +47,8 @@ export async function agregarAlCarrito(_: Estado, f: FormData): Promise<Estado> 
 }
 
 export async function actualizarLinea(lineaId: string, cambios: { cantidad?: number; moliendaId?: string }): Promise<Estado> {
+  const cerrada = tiendaCerrada();
+  if (cerrada) return cerrada;
   const id = await carritoIdActual();
   if (!id) return { error: "Tu carrito venció. Volvé a agregar los productos." };
   try {
@@ -48,6 +61,8 @@ export async function actualizarLinea(lineaId: string, cambios: { cantidad?: num
 }
 
 export async function quitarLinea(lineaId: string): Promise<Estado> {
+  const cerrada = tiendaCerrada();
+  if (cerrada) return cerrada;
   const id = await carritoIdActual();
   if (!id) return null;
   await comercio().quitarLinea(id, lineaId);
@@ -57,12 +72,15 @@ export async function quitarLinea(lineaId: string): Promise<Estado> {
 
 /* ---------- Cuenta ---------- */
 export async function accionIngresar(_: Estado, f: FormData): Promise<Estado> {
+  const cerrada = tiendaCerrada();
+  if (cerrada) return cerrada;
   const error = await ingresar(texto(f, "email"), String(f.get("clave") ?? ""));
   if (error) return { error };
   redirect(rutaSegura(texto(f, "siguiente") || "/"));
 }
 
 export async function accionRegistrar(_: { errores?: ErroresRegistro } | null, f: FormData) {
+  if (!tiendaEnLinea()) return { errores: { email: CERRADA } as ErroresRegistro };
   const errores = await registrar({
     nombre: texto(f, "nombre"), apellido: texto(f, "apellido"), email: texto(f, "email"), celular: texto(f, "celular"),
     clave: String(f.get("clave") ?? ""), clave2: String(f.get("clave2") ?? ""), terminos: f.get("terminos") === "on",
@@ -78,6 +96,10 @@ export async function accionSalir() {
 
 /* ---------- Checkout ---------- */
 export async function accionCheckout(_: Estado, f: FormData): Promise<Estado> {
+  const cerrada = tiendaCerrada();
+  if (cerrada) return cerrada;
+  if (process.env.NODE_ENV === "production" && comercio().nombre === "mock")
+    return { error: "El pago en línea todavía no está habilitado." }; // el mock simula pagos: nunca en producción
   const u = await usuarioActual();
   if (!u) redirect("/ingresar?siguiente=/checkout");
   const id = await carritoIdActual();
@@ -90,7 +112,8 @@ export async function accionCheckout(_: Estado, f: FormData): Promise<Estado> {
   const r = await comercio().iniciarCheckout(id, {
     email: u.email, nombre: `${u.nombre} ${u.apellido}`,
     entrega: { tipo, direccion },
-    resultadoPrueba: texto(f, "resultado") === "rechazado" ? "rechazado" : "aprobado",
+    // El pago simulado solo existe en desarrollo con el proveedor mock.
+    resultadoPrueba: process.env.NODE_ENV !== "production" && texto(f, "resultado") === "rechazado" ? "rechazado" : "aprobado",
   });
   if (r.tipo === "error") return { error: r.mensaje };
   if (r.tipo === "redireccion") redirect(r.url);
@@ -101,6 +124,7 @@ export async function accionCheckout(_: Estado, f: FormData): Promise<Estado> {
 
 /* ---------- Panel de marca ---------- */
 async function exigirSocio(rol?: "admin") {
+  if (!tiendaEnLinea()) throw new Error(CERRADA);
   const u = await usuarioActual();
   if (!esSocio(u) || (rol && u!.rol !== rol)) throw new Error("No tenés permiso para esta acción.");
   return u!;

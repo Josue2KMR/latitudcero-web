@@ -54,7 +54,8 @@ export function PerfilTaza({ cafe }: { cafe: Cafe }) {
   );
 }
 
-export function TarjetaCafe({ cafe }: { cafe: Cafe }) {
+/** `venta=false` (modo vitrina): sin precio ni stock, que se coordinan en persona. */
+export function TarjetaCafe({ cafe, venta = true }: { cafe: Cafe; venta?: boolean }) {
   const conPrecio = cafe.variantes.filter((v) => v.precio > 0);
   const desde = conPrecio.length ? Math.min(...conPrecio.map((v) => v.precio)) : null;
   const hayStock = cafe.variantes.some((v) => v.disponible > 0);
@@ -69,11 +70,15 @@ export function TarjetaCafe({ cafe }: { cafe: Cafe }) {
         <span className="eyebrow">{[cafe.pais, cafe.altitud ? `${cafe.altitud} m` : "", cafe.variedad].filter(Boolean).join(" · ")}</span>
         <h3><Link href={`/cafe/${cafe.slug}`}>{cafe.nombre}</Link></h3>
         <p className="suave">{cafe.notas.slice(0, 3).join(", ")}</p>
-        <div className="fila">
-          <span className="precio">{desde ? `desde ${formatoPesos(desde)}` : ""}</span>
-          <span className="crece" />
-          <span className={`chip ${hayStock ? "ok" : "error"}`}>{hayStock ? "En stock" : "Agotado"}</span>
-        </div>
+        {venta ? (
+          <div className="fila">
+            <span className="precio">{desde ? `desde ${formatoPesos(desde)}` : ""}</span>
+            <span className="crece" />
+            <span className={`chip ${hayStock ? "ok" : "error"}`}>{hayStock ? "En stock" : "Agotado"}</span>
+          </div>
+        ) : (
+          <div className="fila"><Link href={`/cafe/${cafe.slug}`} aria-hidden="true" tabIndex={-1}>Ver ficha y cómo pedir</Link></div>
+        )}
       </div>
     </article>
   );

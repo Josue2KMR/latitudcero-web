@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "shopify:setup": "node --env-file=.env.local scripts/shopify-metafields.mjs"
+    "shopify:setup": "node --env-file=.env.local scripts/shopify-metafields.mjs",
+    "clave": "node scripts/clave-socio.mjs"
   },
   "engines": {
     "node": ">=20.9"
@@ -20,7 +21,7 @@
     "@fontsource-variable/league-spartan": "5.2.8",
     "@fontsource-variable/roboto-mono": "5.2.8",
     "@fontsource-variable/source-sans-3": "5.2.8",
-    "next": "16.4.3",
+    "next": "16.5.3",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "server-only": "0.0.1"

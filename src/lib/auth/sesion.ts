@@ -20,15 +20,25 @@ function hashear(clave: string, sal = randomBytes(16).toString("hex")) {
   return { sal, hash: scryptSync(clave, sal, 32).toString("hex") };
 }
 
+/**
+ * Sin cuentas precargadas: nunca hay usuarios ni contraseñas en el código.
+ * Los socios (panel) se configuran con la variable SOCIOS, con entradas separadas por coma:
+ *   rol:email:sal:hash   (rol = admin u operador)
+ * La sal y el hash se generan con `npm run clave -- "la-contraseña"`. Las cuentas de cliente
+ * se crean con el registro (en memoria en la fase 1; en la fase 2, Shopify Customer Accounts).
+ */
 function usuarios() {
   if (!g.__latitudUsuarios) {
     g.__latitudUsuarios = new Map();
-    const demo: [Usuario, string][] = [
-      [{ email: "cliente@ejemplo.uy", nombre: "Lucía", apellido: "Pereira", celular: "099123456", rol: "cliente" }, "Cliente2026!"],
-      [{ email: "admin@latitudcero.uy", nombre: "Socio", apellido: "Administrador", celular: "", rol: "admin" }, "Latitud2026!"],
-      [{ email: "operador@latitudcero.uy", nombre: "Socio", apellido: "Operador", celular: "", rol: "operador" }, "Operador2026!"],
-    ];
-    for (const [u, clave] of demo) g.__latitudUsuarios.set(u.email, { ...u, ...hashear(clave) });
+    for (const entrada of (process.env.SOCIOS ?? "").split(",").map((x) => x.trim()).filter(Boolean)) {
+      const [rol, emailCrudo, sal, hash] = entrada.split(":");
+      const email = (emailCrudo ?? "").toLowerCase();
+      if ((rol !== "admin" && rol !== "operador") || !email.includes("@") || !/^[0-9a-f]{32}$/.test(sal ?? "") || !/^[0-9a-f]{64}$/.test(hash ?? "")) {
+        console.error("SOCIOS: hay una entrada mal formada y se ignoró.");
+        continue;
+      }
+      g.__latitudUsuarios.set(email, { email, nombre: "Socio", apellido: rol === "admin" ? "Administrador" : "Operador", celular: "", rol, sal, hash });
+    }
   }
   return g.__latitudUsuarios;
 }
@@ -71,11 +81,13 @@ export async function cerrarSesion() {
   (await cookies()).delete(COOKIE);
 }
 
+const SAL_FALSA = randomBytes(16).toString("hex");
+
 export async function ingresar(email: string, clave: string): Promise<string | null> {
   const u = usuarios().get(email.trim().toLowerCase());
-  if (!u) return "Email o contraseña incorrectos.";
-  const { hash } = hashear(clave, u.sal);
-  if (!timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(u.hash, "hex"))) return "Email o contraseña incorrectos.";
+  // Se hashea igual aunque el email no exista, para no revelar por el tiempo de respuesta qué cuentas hay.
+  const { hash } = hashear(clave.slice(0, 200), u?.sal ?? SAL_FALSA);
+  if (!u || !timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(u.hash, "hex"))) return "Email o contraseña incorrectos.";
   await abrirSesion(u.email);
   return null;
 }
@@ -90,7 +102,7 @@ export async function registrar(d: { nombre: string; apellido: string; email: st
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) e.email = "Ingresá un email válido, por ejemplo nombre@correo.com.";
   else if (usuarios().has(email)) e.email = "Ya hay una cuenta con ese email. Ingresá con ella.";
   if (!/^[0-9 +()-]{8,}$/.test(d.celular)) e.celular = "Ingresá un celular de al menos 8 dígitos.";
-  if (d.clave.length < 8 || !/\d/.test(d.clave) || !/[a-z]/i.test(d.clave)) e.clave = "Usá 8 o más caracteres, con letras y números.";
+  if (d.clave.length < 8 || d.clave.length > 200 || !/\d/.test(d.clave) || !/[a-z]/i.test(d.clave)) e.clave = "Usá entre 8 y 200 caracteres, con letras y números.";
   if (d.clave !== d.clave2) e.clave2 = "Las contraseñas no coinciden.";
   if (!d.terminos) e.terminos = "Aceptá los términos para crear la cuenta.";
   if (Object.keys(e).length) return e;

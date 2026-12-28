@@ -14,8 +14,9 @@ export const CAFES_INICIALES: Cafe[] = [
     imagen: "/productos/ecuador-bolsa.jpg",
     imagenEtiqueta: "/productos/ecuador-etiqueta.jpg",
     publicado: true,
-    sca: 86,
-    scaFuente: "Valor de ejemplo: lo carga el tostador",
+    // Sin puntaje hasta que el tostador cargue el real: un SCA inventado no se publica.
+    sca: null,
+    scaFuente: "Pendiente: lo carga el tostador",
     pais: "Ecuador",
     region: "",
     productor: "",

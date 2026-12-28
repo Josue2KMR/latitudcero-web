@@ -25,10 +25,6 @@ export function FormIngresar({ siguiente }: { siguiente: string }) {
       <Campo id="clave" label="Contraseña" type="password" autoComplete="current-password" required />
       <button className="boton" disabled={enviando}>{enviando ? "Ingresando…" : "Ingresar"}</button>
       <p className="suave">¿No tenés cuenta? <Link href={`/registro?siguiente=${encodeURIComponent(siguiente)}`}>Creala acá</Link></p>
-      <details className="suave" style={{ fontSize: ".9rem" }}>
-        <summary>Cuentas de prueba (modo desarrollo)</summary>
-        <p className="dato" style={{ fontSize: ".8rem", marginTop: 8, lineHeight: 1.8 }}>cliente@ejemplo.uy · Cliente2026!<br />admin@latitudcero.uy · Latitud2026!<br />operador@latitudcero.uy · Operador2026!</p>
-      </details>
     </form>
   );
 }
